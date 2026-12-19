@@ -2,26 +2,47 @@ const { nanoid } = require("nanoid")
 const Url = require("../models/url")
 
 async function generateUrl(req, res) {
-    if (!req.body.url) return res.status(400).json({ msg: "Url Not Provided" })
+    try {
+        const { url } = req.body;
 
-    const shortId = nanoid(8);
-    const url = await Url.create({
-        shortId: shortId,
-        redirectUrl: req.body.url,
-    })
+        if (!url) {
+            return res.status(400).json({ msg: "Url Not Provided" });
+        }
 
-    return res.status(201).json({
-        msg: "URL Created",
-        url: url.shortId
-    })
+        const shortId = nanoid(8);
+        const newUrl = await Url.create({
+            shortId,
+            redirectUrl: url,
+        });
 
+        return res.status(201).json({
+            msg: "URL Created",
+            url: newUrl.shortId,
+        });
+    } catch (error) {
+        console.error("generateUrl error:", error);
+        return res.status(500).json({ msg: "Internal Server Error" });
+    }
 }
 
 async function redirectToURL(req, res) {
-    const shortId = req.params.id;
-    const url = await Url.findOne({ shortId })
-    if (!url) return res.status(404).json({ msg: "URL Not Found" })
-    return res.redirect(url.redirectUrl)
+    try {
+        const { id } = req.params;
+
+        const entry = await Url.findOne({ shortId: id });
+        if (!entry) {
+            return res.status(404).json({ msg: "URL Not Found" });
+        }
+
+        const target = /^https?:\/\//i.test(entry.redirectUrl)
+            ? entry.redirectUrl
+            : `https://${entry.redirectUrl}`;
+
+        return res.redirect(target);
+    } catch (error) {
+        console.error("redirectToURL error:", error);
+        return res.status(500).json({ msg: "Internal Server Error" });
+    }
 }
 
 module.exports = {

@@ -6,26 +6,74 @@ import 'package:responsive_builder/responsive_builder.dart';
 class InputContainer extends StatefulWidget {
   final TextEditingController controller;
   final Function(String) onShorten;
-  const new({super.key, required this.controller, required this.onShorten});
+  const InputContainer({
+    super.key,
+    required this.controller,
+    required this.onShorten,
+  });
 
   @override
   State<InputContainer> createState() => _InputContainerState();
 }
 
 class _InputContainerState extends State<InputContainer> {
-  void _submitUrl() async {
+  bool isLoading = false;
+
+  Future<void> _submitUrl() async {
     final text = widget.controller.text.trim();
-    if (text.isNotEmpty) {
-      String? newUrl = await urlGenerator(text);
+    if (text.isEmpty || isLoading) return;
+
+    setState(() => isLoading = true);
+    try {
+      final String? newUrl = await urlGenerator(text);
+      if (!mounted) return;
+
       if (newUrl != null) {
         widget.onShorten(newUrl);
       } else {
-        const SnackBar(
-          content: Text("URL copied to clipboard!"),
-          duration: Duration(seconds: 2),
-        );
+        _showMessage("Could not shorten the URL. Please try again.");
       }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage("Something went wrong. Please try again.");
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  Widget _shortenButton({required double height, required double fontSize}) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : _submitUrl,
+        style: ButtonStyle(
+          backgroundColor: WidgetStatePropertyAll(Colors.blueAccent),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                height: height * 0.5,
+                width: height * 0.5,
+                child: const CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : Text(
+                "Shorten",
+                style: TextStyle(color: Colors.white, fontSize: fontSize),
+              ),
+      ),
+    );
   }
 
   @override
@@ -39,17 +87,15 @@ class _InputContainerState extends State<InputContainer> {
 
   Widget desktopInputContainer(TextEditingController controller) {
     return Container(
-      padding: EdgeInsets.all(20),
-      //height: w! / 3.3,
+      padding: const EdgeInsets.all(20),
       width: w! * 0.8,
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(blurRadius: 10, color: Colors.black45, spreadRadius: 1),
         ],
         borderRadius: BorderRadius.circular(10),
       ),
-
       child: Center(
         child: Column(
           children: [
@@ -62,7 +108,6 @@ class _InputContainerState extends State<InputContainer> {
             ),
             SizedBox(height: w! * 0.03),
             SizedBox(
-              //height: w! * 0.05,
               child: TextField(
                 controller: controller,
                 decoration: InputDecoration(
@@ -75,30 +120,12 @@ class _InputContainerState extends State<InputContainer> {
                     ),
                   ),
                   hintText: "Enter The URL",
-                  hintStyle: TextStyle(wordSpacing: 0.1),
+                  hintStyle: const TextStyle(wordSpacing: 0.1),
                 ),
               ),
             ),
             SizedBox(height: w! * 0.025),
-            SizedBox(
-              width: double.infinity,
-              height: w! * 0.05,
-              child: ElevatedButton(
-                onPressed: _submitUrl,
-                style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(Colors.blueAccent),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadiusGeometry.circular(10),
-                    ),
-                  ),
-                ),
-                child: Text(
-                  "Shorten",
-                  style: TextStyle(color: Colors.white, fontSize: w! * 0.02),
-                ),
-              ),
-            ),
+            _shortenButton(height: w! * 0.05, fontSize: w! * 0.02),
           ],
         ),
       ),
@@ -107,17 +134,15 @@ class _InputContainerState extends State<InputContainer> {
 
   Widget mobileInputContainer(TextEditingController controller) {
     return Container(
-      padding: EdgeInsets.all(10),
-      //height: w! * 0.5,
+      padding: const EdgeInsets.all(10),
       width: w! * 0.8,
       decoration: BoxDecoration(
         color: boxColor,
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(blurRadius: 10, color: Colors.black45, spreadRadius: 1),
         ],
         borderRadius: BorderRadius.circular(10),
       ),
-
       child: Center(
         child: Column(
           children: [
@@ -130,7 +155,6 @@ class _InputContainerState extends State<InputContainer> {
             ),
             SizedBox(height: w! * 0.03),
             SizedBox(
-              //height: w! * 0.15,
               child: TextField(
                 controller: controller,
                 decoration: InputDecoration(
@@ -143,31 +167,13 @@ class _InputContainerState extends State<InputContainer> {
                     ),
                   ),
                   hintText: "Enter The URL",
-                  hintStyle: TextStyle(wordSpacing: 0.1),
+                  hintStyle: const TextStyle(wordSpacing: 0.1),
                 ),
               ),
             ),
             SizedBox(height: w! * 0.03),
-            SizedBox(
-              width: double.infinity,
-              height: w! * 0.08,
-              child: ElevatedButton(
-                onPressed: _submitUrl,
-                style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(Colors.blueAccent),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadiusGeometry.circular(10),
-                    ),
-                  ),
-                ),
-                child: Text(
-                  "Shorten",
-                  style: TextStyle(color: Colors.white, fontSize: w! * 0.03),
-                ),
-              ),
-            ),
-            SizedBox(height: 20),
+            _shortenButton(height: w! * 0.08, fontSize: w! * 0.03),
+            const SizedBox(height: 20),
           ],
         ),
       ),
